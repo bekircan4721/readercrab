@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
+  <base href="/readercrab/">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
@@ -11,7 +12,7 @@
   <link rel="icon" type="image/png" href="app/icons/icon-192.png">
   <link rel="manifest" href="app/manifest.json">
   <title>ReaderCrab</title>
-  <style>
+  <style id="style">
     * { box-sizing: border-box; }
     html, body { height: 100%; margin: 0; }
     body { display: grid; place-items: center; padding: 24px; background: #E4DAC6; color: #2B231C;
@@ -38,6 +39,7 @@
     <button id="enter">Aç</button>
     <p id="note" role="status"></p>
   </form>
+  <script src="fflate.js"></script>
   <script>
     const form = document.getElementById('form'), field = document.getElementById('password');
     const button = document.getElementById('enter'), note = document.getElementById('note');
@@ -56,13 +58,15 @@
       };
     });
 
-    async function opens(key) {
-      const check = bytes('if+eeNTNegqYr0zlTaOI1nITcw2aTQYQxzmF4QWMJGZrXg2wy4I=');
+    const unlock = async (key, locked) =>
+      crypto.subtle.decrypt({name: 'AES-GCM', iv: locked.slice(0, 12)}, key, locked.slice(12));
+
+    // The names of the app files, or null when the key is wrong.
+    async function namesFor(key) {
       try {
-        await crypto.subtle.decrypt({name: 'AES-GCM', iv: check.slice(0, 12)}, key, check.slice(12));
-        return true;
+        return JSON.parse(new TextDecoder().decode(await unlock(key, bytes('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'))));
       } catch (error) {
-        return false;
+        return null;
       }
     }
 
@@ -74,46 +78,129 @@
         base, {name: 'AES-GCM', length: 256}, false, ['decrypt']);
     }
 
-    async function start() {
-      const site = await navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'});
-      await site.update().catch(() => {});
-      const worker = site.installing || site.waiting || site.active;
-      if (worker.state !== 'activated') {
-        await new Promise(done => worker.addEventListener('statechange', () => {
-          if (worker.state === 'activated' || worker.state === 'redundant') done();
-        }));
+    const types = {js: 'text/javascript', json: 'application/json', wasm: 'application/wasm', png: 'image/png',
+      webp: 'image/webp', txt: 'text/plain', ttf: 'font/ttf', otf: 'font/otf'};
+    const plainFetch = window.fetch.bind(window);
+
+    // Opens the app inside this page: its files are decrypted here and handed to it.
+    async function start(key, names) {
+      const root = new URL('./', document.baseURI).href;
+      const typeOf = name => types[name.split('.').pop()] || 'application/octet-stream';
+      const nameOf = address => {
+        const url = new URL(address, document.baseURI).href.split(/[?#]/)[0];
+        const name = url.startsWith(root) ? decodeURIComponent(url.slice(root.length)) : '';
+        return names.includes(name) ? name : null;
+      };
+      const cache = await openCache();
+
+      async function read(name) {
+        const digest = await crypto.subtle.digest('SHA-256', utf8.encode('7d7711aa46beaf29/' + name));
+        const address = root + 'x/' + [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('');
+        let locked = await cache?.match(address).catch(() => {});
+        if (!locked) {
+          locked = await plainFetch(address);
+          if (!locked.ok) throw new Error('dosya ' + locked.status);
+          cache?.put(address, locked.clone()).catch(() => {}); // A full cache only costs speed.
+        }
+        return unpack(await unlock(key, new Uint8Array(await locked.arrayBuffer())));
       }
-      location.replace('app/');
+      const blobOf = (parts, name) => URL.createObjectURL(new Blob(parts, {type: typeOf(name)}));
+
+      window.fetch = async (input, options) => {
+        const name = nameOf(input instanceof Request ? input.url : input);
+        if (!name) return plainFetch(input, options);
+        return new Response(await read(name), {headers: {'content-type': typeOf(name)}});
+      };
+      window.lockedImport = async address => import(blobOf([await read(nameOf(address))], 'x.js'));
+
+      // Script addresses are needed at once, so these are opened beforehand.
+      const scripts = new Map();
+      const pdf = 'assets/packages/pdfrx/assets/';
+      await Promise.all(names.filter(name => name.endsWith('.js') && !name.startsWith('canvaskit/')
+        && name !== pdf + 'pdfium_worker.js').map(async name => scripts.set(name, blobOf([await read(name)], name))));
+      const [worker, wasm] = await Promise.all([read(pdf + 'pdfium_worker.js'), read(pdf + 'pdfium.wasm')]);
+      window.lockedPdfWorker = blobOf(
+        ['const pdfiumWasmUrl = ' + JSON.stringify(blobOf([wasm], 'x.wasm')) + ';\n', worker], 'x.js');
+      const source = Object.getOwnPropertyDescriptor(HTMLScriptElement.prototype, 'src');
+      Object.defineProperty(HTMLScriptElement.prototype, 'src', {
+        ...source,
+        set(address) { source.set.call(this, scripts.get(nameOf(String(address))) ?? address); },
+      });
+
+      const failed = event => {
+        const why = event.reason ?? event.error ?? event.message;
+        if (why) stop(why);
+      };
+      window.addEventListener('error', failed);
+      window.addEventListener('unhandledrejection', failed);
+      window.addEventListener('flutter-first-frame', () => {
+        window.removeEventListener('error', failed);
+        window.removeEventListener('unhandledrejection', failed);
+        document.getElementById('style').remove();
+        form.remove();
+      }, {once: true});
+      const boot = document.createElement('script');
+      boot.src = 'flutter_bootstrap.js';
+      document.body.append(boot);
     }
 
-    const unsupported = 'Bu tarayıcıda açılamadı. Gizli sekmedeysen normal sekmede dene, olmazsa telefonunu güncelle.';
+    async function openCache() {
+      try {
+        for (const name of await caches.keys()) {
+          if (name.startsWith('readercrab-') && name !== 'readercrab-7d7711aa46beaf29') await caches.delete(name);
+        }
+        return await caches.open('readercrab-7d7711aa46beaf29');
+      } catch (error) {
+        return undefined; // Private tabs may have none.
+      }
+    }
+
+    // DecompressionStream is missing before iOS 16.4.
+    async function unpack(packed) {
+      if (typeof DecompressionStream === 'undefined') return fflate.gunzipSync(new Uint8Array(packed));
+      return new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+    }
+
+    function stop(why) {
+      form.hidden = false;
+      button.disabled = false;
+      note.textContent = 'Uygulama açılamadı (' + String(why).slice(0, 200) + '). Bu yazının ekran görüntüsünü bize gönder.';
+    }
+
+    async function enter(key, names) {
+      form.hidden = false;
+      button.disabled = true;
+      note.textContent = 'Açılıyor, ilk seferde biraz sürebilir…';
+      await start(key, names).catch(stop);
+    }
+
     form.addEventListener('submit', async event => {
       event.preventDefault();
       button.disabled = true;
       note.textContent = 'Kontrol ediliyor…';
       try {
         const key = await keyFor(field.value);
-        if (await opens(key)) {
-          note.textContent = 'Açılıyor, ilk seferde biraz sürebilir…';
-          await store('readwrite', keys => keys.put(key, 'key'));
-          await start();
-          return;
+        const names = await namesFor(key);
+        if (names) {
+          field.blur();
+          await store('readwrite', keys => keys.put(key, 'key')).catch(() => {}); // Then it is asked again next time.
+          return await enter(key, names);
         }
         note.textContent = 'Şifre yanlış.';
         field.select();
       } catch (error) {
-        note.textContent = unsupported;
+        return stop(error);
       }
       button.disabled = false;
     });
 
     (async () => {
-      try {
-        const key = await store('readonly', keys => keys.get('key'));
-        if (key && await opens(key)) return await start();
-      } catch (error) {
-        note.textContent = unsupported;
-      }
+      // An earlier version of this page worked through a service worker.
+      navigator.serviceWorker?.getRegistrations()
+        .then(all => all.forEach(one => one.scope.startsWith(document.baseURI) && one.unregister())).catch(() => {});
+      const key = await store('readonly', keys => keys.get('key')).catch(() => {});
+      const names = key && await namesFor(key);
+      if (names) return enter(key, names);
       form.hidden = false;
     })();
   </script>
