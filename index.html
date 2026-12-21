@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#E4DAC6">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="ReaderCrab">
+  <link rel="apple-touch-icon" href="app/icons/icon-192.png">
+  <link rel="icon" type="image/png" href="app/icons/icon-192.png">
+  <link rel="manifest" href="app/manifest.json">
+  <title>ReaderCrab</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body { display: grid; place-items: center; padding: 24px; background: #E4DAC6; color: #2B231C;
+      font: 17px/1.5 -apple-system, "Segoe UI", Roboto, sans-serif; }
+    form { width: 100%; max-width: 320px; text-align: center; }
+    img { width: 96px; border-radius: 22px; }
+    h1 { margin: 16px 0 4px; font: 600 28px Georgia, serif; }
+    h1 span { color: #7D2730; }
+    p { margin: 0 0 20px; }
+    input, button { width: 100%; padding: 14px; border-radius: 14px; font: inherit; }
+    input { border: 1px solid #A8977F; background: #EDE5D3; color: inherit; text-align: center; }
+    button { margin-top: 12px; border: 0; background: #7D2730; color: #FFF8EC; font-weight: 600; }
+    button:disabled { opacity: .6; }
+    #note { min-height: 3em; margin: 14px 0 0; }
+  </style>
+</head>
+<body>
+  <form id="form" hidden>
+    <img src="app/icons/icon-192.png" alt="">
+    <h1>Reader<span>Crab</span></h1>
+    <p>Kapalı deneme sürümü</p>
+    <input id="password" type="password" aria-label="Şifre" placeholder="Şifre" autocomplete="current-password"
+      autocapitalize="none" autocorrect="off" spellcheck="false" required>
+    <button id="enter">Aç</button>
+    <p id="note" role="status"></p>
+  </form>
+  <script>
+    const form = document.getElementById('form'), field = document.getElementById('password');
+    const button = document.getElementById('enter'), note = document.getElementById('note');
+    const bytes = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
+    const utf8 = new TextEncoder();
+
+    const store = (mode, use) => new Promise((done, fail) => {
+      const open = indexedDB.open('readercrab-lock', 1);
+      open.onupgradeneeded = () => open.result.createObjectStore('keys');
+      open.onerror = () => fail(open.error);
+      open.onsuccess = () => {
+        const work = open.result.transaction('keys', mode);
+        const request = use(work.objectStore('keys'));
+        work.oncomplete = () => { done(request.result); open.result.close(); };
+        work.onerror = () => fail(work.error);
+      };
+    });
+
+    async function opens(key) {
+      const check = bytes('if+eeNTNegqYr0zlTaOI1nITcw2aTQYQxzmF4QWMJGZrXg2wy4I=');
+      try {
+        await crypto.subtle.decrypt({name: 'AES-GCM', iv: check.slice(0, 12)}, key, check.slice(12));
+        return true;
+      } catch (error) {
+        return false;
+      }
+    }
+
+    async function keyFor(password) {
+      const base = await crypto.subtle.importKey('raw',
+        utf8.encode(password.toLowerCase().replace(/[^a-z0-9]/g, '')), 'PBKDF2', false, ['deriveKey']);
+      return crypto.subtle.deriveKey(
+        {name: 'PBKDF2', hash: 'SHA-256', salt: utf8.encode('readercrab-web-7f3a91c25be84d06'), iterations: 1000000},
+        base, {name: 'AES-GCM', length: 256}, false, ['decrypt']);
+    }
+
+    async function start() {
+      const site = await navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'});
+      await site.update().catch(() => {});
+      const worker = site.installing || site.waiting || site.active;
+      if (worker.state !== 'activated') {
+        await new Promise(done => worker.addEventListener('statechange', () => {
+          if (worker.state === 'activated' || worker.state === 'redundant') done();
+        }));
+      }
+      location.replace('app/');
+    }
+
+    const unsupported = 'Bu tarayıcıda açılamadı. Gizli sekmedeysen normal sekmede dene, olmazsa telefonunu güncelle.';
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      button.disabled = true;
+      note.textContent = 'Kontrol ediliyor…';
+      try {
+        const key = await keyFor(field.value);
+        if (await opens(key)) {
+          note.textContent = 'Açılıyor, ilk seferde biraz sürebilir…';
+          await store('readwrite', keys => keys.put(key, 'key'));
+          await start();
+          return;
+        }
+        note.textContent = 'Şifre yanlış.';
+        field.select();
+      } catch (error) {
+        note.textContent = unsupported;
+      }
+      button.disabled = false;
+    });
+
+    (async () => {
+      try {
+        const key = await store('readonly', keys => keys.get('key'));
+        if (key && await opens(key)) return await start();
+      } catch (error) {
+        note.textContent = unsupported;
+      }
+      form.hidden = false;
+    })();
+  </script>
+</body>
+</html>
